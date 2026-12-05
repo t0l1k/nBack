@@ -95,6 +95,9 @@ func (s *SceneSelectGame) btnsLogic(b *eui.Button) {
 
 func (s *SceneSelectGame) Entered() {
 	s.loadConf()
+	if err := s.profiles.LoadSavedProfiles(); err != nil {
+		log.Printf("load saved game profiles: %v", err)
+	}
 
 	s.listGames.Reset()
 	theme := eui.GetUi().GetTheme()

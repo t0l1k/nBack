@@ -33,6 +33,8 @@ func GetDb() (db *Db) {
 func (d *Db) setup() {
 	d.openDb()
 	d.createAppConfTable()
+	d.createTrainingGamesTable()
+	d.createGameProfilesTable()
 }
 
 func (d *Db) openDb() {

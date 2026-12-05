@@ -19,6 +19,7 @@ type SceneIntro struct {
 	topbar                                           *eui.TopBar
 	lblIntro, lblMotto, lblSw, lblResults, lblHelper *eui.Text
 	gamesData                                        *data.GamesData
+	profileName                                      string
 	restStopwatch                                    *eui.Stopwatch
 	restDuration                                     int
 	warningDuration                                  time.Duration
@@ -32,6 +33,7 @@ type SceneIntro struct {
 func NewSceneIntro(gdata *data.GamesData, text string) *SceneIntro {
 	s := &SceneIntro{}
 	s.gamesData = gdata
+	s.profileName = text
 	s.topbar = eui.NewTopBar(text, nil)
 	s.topbar.SetTitleCoverArea(0.9)
 	s.topbar.SetStopwatchCoverArea(0.1)
@@ -158,7 +160,7 @@ func (s *SceneIntro) Update(dt int) {
 func (s *SceneIntro) playNewGame() {
 	log.Println("new session start")
 	sc := scene_game.New()
-	sc.Setup(*s.gamesData.Conf, s.gamesData.Last())
+	sc.Setup(*s.gamesData.Conf, s.gamesData.Last(), s.profileName)
 	eui.GetUi().Push(sc)
 }
 

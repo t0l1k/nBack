@@ -5,10 +5,12 @@ import (
 	"log"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/t0l1k/eui"
 	"github.com/t0l1k/nBack/app"
+	"github.com/t0l1k/nBack/app/db"
 	"github.com/t0l1k/nBack/app/game"
 )
 
@@ -20,6 +22,7 @@ type SceneGame struct {
 	moveTimer, gameTimer                                  *eui.Timer
 	gameData                                              *game.GameData
 	gameConf                                              game.GameConf
+	profileName                                           string
 	board                                                 *game.Board
 	grid                                                  *eui.GridView
 	btnsLayout                                            *eui.BoxLayout
@@ -51,9 +54,10 @@ func New() *SceneGame {
 	return s
 }
 
-func (s *SceneGame) Setup(conf game.GameConf, gd *game.GameData) {
+func (s *SceneGame) Setup(conf game.GameConf, gd *game.GameData, profileName string) {
 	s.gameConf = conf
 	s.gameData = gd
+	s.profileName = profileName
 	s.resetOpt = conf.Get(game.ResetOnFirstWrong).(bool)
 	s.resetOnError = false
 	theme := eui.GetUi().GetTheme()
@@ -311,6 +315,33 @@ func (s *SceneGame) sendResult() {
 		v.Detach(s)
 	}
 	log.Println(s.gameData.LastGameFullResult())
+	if s.profileName != "" {
+		const timestampFormat = "2006-01-02 15:04:05.000"
+		startedAt, err := time.ParseInLocation(timestampFormat, s.gameData.DtBeg, time.Local)
+		if err != nil {
+			log.Printf("parse training start time: %v", err)
+		} else {
+			finishedAt, err := time.ParseInLocation(timestampFormat, s.gameData.DtEnd, time.Local)
+			if err != nil {
+				log.Printf("parse training finish time: %v", err)
+			} else {
+				err = db.GetDb().SaveTrainingGame(db.TrainingGame{
+					Profile:    s.profileName,
+					StartedAt:  startedAt,
+					FinishedAt: finishedAt,
+					Mode:       string(s.gameData.GameMode()),
+					Level:      s.gameData.Level,
+					Score:      s.gameData.Score,
+					Percent:    s.gameData.Percent,
+					Moves:      s.gameData.Moves,
+					TotalMoves: s.gameData.TotalMoves,
+				})
+				if err != nil {
+					log.Printf("save training result: %v", err)
+				}
+			}
+		}
+	}
 	eui.GetUi().GetInputKeyboard().Detach(s)
 	eui.GetUi().Pop()
 }

@@ -2,7 +2,9 @@ package create
 
 import (
 	"fmt"
+	"log"
 	"math"
+	"strings"
 
 	"github.com/t0l1k/eui"
 	"github.com/t0l1k/nBack/app"
@@ -12,7 +14,7 @@ import (
 )
 
 const (
-	bNew   = "Применить"
+	bNew   = "Сохранить"
 	bReset = "Обнулить"
 	bTest  = "Тестировать"
 )
@@ -52,7 +54,7 @@ func NewSceneCreateGame(profile *data.GameProfiles) *SceneCreateGame {
 	s := &SceneCreateGame{}
 	s.profile = profile
 	s.topBar = eui.NewTopBar("Создать профиль игры нНазад", nil)
-	s.topBar.SetTitleCoverArea(0.6)
+	s.topBar.SetTitleCoverArea(0.53)
 	s.Add(s.topBar)
 
 	s.inpName = eui.NewInputBox("Profile name", 20, func(ib *eui.InputBox) {
@@ -396,6 +398,7 @@ func (s *SceneCreateGame) exLogic(b *eui.Button) {
 
 func (s *SceneCreateGame) Entered() {
 	s.Resize()
+	s.topBar.SetTitle("Создать профиль игры")
 	theme := eui.GetUi().GetTheme()
 	bg := theme.Get(app.GameColorBg)
 	fg := theme.Get(app.GameColorFg)
@@ -515,12 +518,23 @@ func (s *SceneCreateGame) checkOptions(b *eui.Button) {
 	profileName := s.genName()
 	switch b.GetText() {
 	case bNew:
-		inp := s.inpName.GetText()
-		if profileName != inp && len(inp) > 0 {
-			s.profile.AddGameProfile(inp, s.LoadConf())
-		} else {
-			s.profile.AddGameProfile(profileName, s.LoadConf())
+		name := strings.TrimSpace(s.inpName.GetText())
+		if name == "" {
+			name = profileName
 		}
+		if _, exists := s.profile.GetGameProfiles()[name]; exists {
+			err := fmt.Errorf("профиль %q уже существует", name)
+			log.Print(err)
+			s.topBar.SetTitle(err.Error())
+			return
+		}
+		conf := s.LoadConf()
+		if err := s.profile.SaveProfile(name, conf); err != nil {
+			log.Printf("save game profile: %v", err)
+			s.topBar.SetTitle("Ошибка сохранения профиля")
+			return
+		}
+		s.profile.AddGameProfile(name, conf)
 		eui.GetUi().Pop()
 	case bReset:
 		s.resetOpt(nil)
@@ -530,7 +544,7 @@ func (s *SceneCreateGame) checkOptions(b *eui.Button) {
 		s.profile.AddGameProfile(profileName, s.LoadConf())
 		sc := scene_game.New()
 		GamesData := s.profile.GetGamesData(profileName)
-		sc.Setup(*GamesData.Conf, GamesData.Last())
+		sc.Setup(*GamesData.Conf, GamesData.Last(), "")
 		eui.GetUi().Push(sc)
 		delete(*s.profile, profileName)
 	}
@@ -580,8 +594,8 @@ func (s *SceneCreateGame) genName() (result string) {
 	if s.resetOnWrong {
 		result += " до первой ошибки"
 	}
-	for _, v := range s.profile.GetProfilesName() {
-		if v == result {
+	for _, name := range s.profile.GetProfilesName() {
+		if name == result {
 			result += "_ещё"
 		}
 	}
@@ -698,10 +712,11 @@ func (s *SceneCreateGame) Resize() {
 	s.cPlayTime.Resize([]int{x, y, w2 - margin, h - margin})
 	s.optCheck.Resize([]int{x + w2, y, w2 - margin, h - margin})
 
-	y += h
-	s.btnApply.Resize([]int{x, y, w3 - margin, h - margin})
-	s.btnReset.Resize([]int{x + w3, y, w3 - margin, h - margin})
-	s.btnTest.Resize([]int{x + w3*2, y, w3 - margin, h - margin})
+	actionWidth := w0 / 7
+	actionX := w0 - actionWidth*3
+	s.btnApply.Resize([]int{actionX, 0, actionWidth, hTop})
+	s.btnReset.Resize([]int{actionX + actionWidth, 0, actionWidth, hTop})
+	s.btnTest.Resize([]int{actionX + actionWidth*2, 0, w0 - actionX - actionWidth*2, hTop})
 }
 
 func (s *SceneCreateGame) totalMoves(level int) int {
